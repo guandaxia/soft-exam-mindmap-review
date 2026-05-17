@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1">
+  <title>软考复习导图</title>
+  <link rel="stylesheet"
+        href="src/styles.css">
+</head>
+
+<body>
+  <div class="app-shell">
+    <aside class="sidebar"
+           aria-label="主题导航">
+      <div class="brand">
+        <div>
+          <p class="eyebrow">Soft Exam</p>
+          <h1>软考复习导图</h1>
+        </div>
+        <button class="icon-button mobile-menu"
+                id="closeSidebar"
+                type="button"
+                aria-label="关闭导航">×</button>
+      </div>
+
+      <div class="stats"
+           aria-label="复习统计">
+        <div>
+          <span id="nodeCount">0</span>
+          <small>知识点</small>
+        </div>
+        <div>
+          <span id="masteredCount">0</span>
+          <small>已掌握</small>
+        </div>
+        <div>
+          <span id="starredCount">0</span>
+          <small>收藏</small>
+        </div>
+      </div>
+
+      <nav class="topic-list"
+           id="topicList"
+           aria-label="一级主题"></nav>
+    </aside>
+
+    <main class="workspace">
+      <header class="topbar">
+        <button class="icon-button menu-button"
+                id="openSidebar"
+                type="button"
+                aria-label="打开导航">☰</button>
+        <div class="search-wrap">
+          <input id="searchInput"
+                 type="search"
+                 placeholder="搜索知识点或公式"
+                 autocomplete="off">
+        </div>
+        <div class="toolbar">
+          <select id="viewFilter"
+                  aria-label="筛选范围">
+            <option value="all">全部</option>
+            <option value="flagged">重点</option>
+            <option value="starred">收藏</option>
+            <option value="unmastered">未掌握</option>
+          </select>
+          <button id="expandAll"
+                  type="button">展开</button>
+          <button id="collapseAll"
+                  type="button">折叠</button>
+        </div>
+      </header>
+
+      <section class="content-grid">
+        <section class="tree-pane"
+                 aria-label="知识树">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow"
+                 id="activeTopicLabel">全部主题</p>
+              <h2 id="treeTitle">软考</h2>
+            </div>
+            <p id="resultCount"
+               class="muted">正在载入...</p>
+          </div>
+          <div id="treeRoot"
+               class="tree-root"></div>
+        </section>
+
+        <aside class="review-pane"
+               aria-label="复习卡片">
+          <div class="section-head compact">
+            <div>
+              <p class="eyebrow">Review</p>
+              <h2>复习卡片</h2>
+            </div>
+            <button id="nextCard"
+                    class="icon-button"
+                    type="button"
+                    aria-label="下一张">↻</button>
+          </div>
+          <div class="card-shell">
+            <p class="breadcrumb"
+               id="cardPath">从当前筛选范围抽取</p>
+            <h3 id="cardTitle">载入中</h3>
+            <div id="cardBody"
+                 class="card-body"></div>
+            <div class="card-actions">
+              <button id="cardStar"
+                      type="button">收藏</button>
+              <button id="cardMaster"
+                      type="button">掌握</button>
+            </div>
+          </div>
+          <div class="tips">
+            <p>搜索会自动展开命中的路径；收藏和掌握状态会保存在当前浏览器。</p>
+          </div>
+        </aside>
+      </section>
+    </main>
+  </div>
+
+  <script src="src/app.js"></script>
+</body>
+
+</html>
