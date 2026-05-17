@@ -494,6 +494,7 @@ mark {
   border-radius: 3px;
 }
 
+.detail-shell,
 .card-shell,
 .tips {
   border: 1px solid var(--line);
@@ -510,6 +511,7 @@ mark {
   font-weight: 800;
 }
 
+.detail-shell h3,
 .card-shell h3 {
   margin: 0 0 12px;
   font-size: 22px;
@@ -517,9 +519,142 @@ mark {
   overflow-wrap: anywhere;
 }
 
+.detail-shell {
+  margin-bottom: 18px;
+}
+
+.book-shell {
+  margin-bottom: 18px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  border-radius: 6px;
+  padding: 16px;
+}
+
+.section-head.inner {
+  margin-bottom: 10px;
+}
+
+.book-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.book-search input {
+  min-width: 0;
+  height: 36px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 0 10px;
+  outline: none;
+}
+
+.book-search input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(34, 111, 104, 0.14);
+}
+
+.detail-body,
 .card-body {
   color: #3c433e;
   line-height: 1.7;
+}
+
+.detail-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.detail-note {
+  margin: 0;
+  padding: 10px 12px;
+  border-left: 3px solid #ccd8d4;
+  background: #f7f9f6;
+  border-radius: 4px;
+}
+
+.detail-section {
+  margin-top: 14px;
+}
+
+.detail-section h4 {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+
+.detail-child-list {
+  display: grid;
+  gap: 6px;
+}
+
+.detail-child {
+  height: auto;
+  min-height: 34px;
+  justify-content: flex-start;
+  padding: 7px 10px;
+  text-align: left;
+  background: #f7f9f6;
+}
+
+.book-match-section {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+
+.book-results {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.book-results.compact {
+  margin-top: 8px;
+}
+
+.book-result {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 10px;
+  background: #fbfcfa;
+}
+
+.book-page {
+  margin-bottom: 4px;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.book-result p {
+  margin: 0;
+  color: #3c433e;
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.section-match {
+  display: grid;
+  gap: 8px;
+}
+
+.section-match-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.section-match-head strong {
+  font-size: 15px;
+}
+
+.tree-node.is-selected > .node-summary {
+  background: #e7f0ed;
+  box-shadow: inset 3px 0 0 var(--accent);
 }
 
 .card-image {
@@ -528,6 +663,7 @@ mark {
   border: 1px solid var(--line);
 }
 
+.detail-body ul,
 .card-body ul {
   margin: 8px 0 0;
   padding-left: 20px;

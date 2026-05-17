@@ -1,0 +1,10 @@
+# Local textbook files and generated indexes
+*.pdf
+data/book-index.json
+
+# OS files
+.DS_Store
+
+# Python
+__pycache__/
+*.py[cod]

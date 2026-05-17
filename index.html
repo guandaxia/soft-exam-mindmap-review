@@ -90,7 +90,48 @@
         </section>
 
         <aside class="review-pane"
-               aria-label="复习卡片">
+               aria-label="知识详情和复习卡片">
+          <div class="section-head compact">
+            <div>
+              <p class="eyebrow">Detail</p>
+              <h2>知识详情</h2>
+            </div>
+          </div>
+          <div class="detail-shell">
+            <p class="breadcrumb"
+               id="detailPath">点击左侧知识点查看详情</p>
+            <h3 id="detailTitle">请选择知识点</h3>
+            <div id="detailBody"
+                 class="detail-body"></div>
+            <div class="card-actions">
+              <button id="detailStar"
+                      type="button">收藏</button>
+              <button id="detailMaster"
+                      type="button">掌握</button>
+            </div>
+          </div>
+
+          <div class="book-shell">
+            <div class="section-head compact inner">
+              <div>
+                <p class="eyebrow">Textbook</p>
+                <h2>教材搜索</h2>
+              </div>
+            </div>
+            <div class="book-search">
+              <input id="bookSearchInput"
+                     type="search"
+                     placeholder="搜索教材原文"
+                     autocomplete="off">
+              <button id="bookSearchButton"
+                      type="button">搜索</button>
+            </div>
+            <p class="muted"
+               id="bookStatus">正在检查教材索引...</p>
+            <div id="bookSearchResults"
+                 class="book-results"></div>
+          </div>
+
           <div class="section-head compact">
             <div>
               <p class="eyebrow">Review</p>
@@ -115,7 +156,7 @@
             </div>
           </div>
           <div class="tips">
-            <p>搜索会自动展开命中的路径；收藏和掌握状态会保存在当前浏览器。</p>
+            <p>点击左侧任意知识点查看详情；搜索会自动展开命中的路径；收藏和掌握状态会保存在当前浏览器。</p>
           </div>
         </aside>
       </section>

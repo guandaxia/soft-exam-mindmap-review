@@ -11,6 +11,8 @@ The app turns `data/mind.json` into a searchable, collapsible study outline with
 - Collapsible outline view for all knowledge points
 - Topic navigation for major Soft Exam sections
 - Keyword search with automatic path expansion
+- Click any node to inspect its details and child knowledge points
+- Optional textbook search and automatic textbook page matching
 - Filters for all, important, bookmarked, and unmastered items
 - Bookmark and mastery status saved in the browser
 - Random review card for quick self-testing
@@ -62,6 +64,30 @@ This updates:
 
 - `docs/soft-exam-mindmap.md`
 - `docs/soft-exam-notes.md`
+
+## Optional Textbook Index
+
+If you have the local textbook PDF, generate a local search index with:
+
+```bash
+python3 scripts/extract_book_index.py
+```
+
+By default, the script expects:
+
+```text
+02、软件设计师官方教程（第5版）.pdf
+```
+
+It writes:
+
+```text
+data/book-index.json
+```
+
+The generated index enables textbook search and automatic chapter/page matching in the detail panel. The app first tries to match a knowledge point to a textbook section such as `4.5 文件管理`; if no section is found, it falls back to keyword search.
+
+The PDF and `data/book-index.json` are ignored by Git because the textbook is likely copyrighted. Keep them local unless you have permission to publish the content.
 
 ## Data Notes
 

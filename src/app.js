@@ -1,5 +1,21 @@
 const STORAGE_KEY = 'soft-exam-review-state-v1';
 
+const ROOT_SECTION_HINTS = {
+  计算机组成与结构: ['1'],
+  程序设计语言: ['2'],
+  数据结构: ['3'],
+  操作系统: ['4'],
+  软件工程: ['5'],
+  项目管理: ['5.7'],
+  结构化开发方法: ['6', '12.1'],
+  面向对象: ['7', '12.3', '12.5'],
+  算法: ['8', '12.4'],
+  数据库原理: ['9', '12.2'],
+  计算机网络: ['10'],
+  网络安全: ['10.5', '10.6'],
+  知识产权与标准化: ['11'],
+};
+
 const state = {
   data: null,
   roots: [],
@@ -10,7 +26,10 @@ const state = {
   filter: 'all',
   starred: new Set(),
   mastered: new Set(),
+  selectedId: null,
   currentCard: null,
+  bookIndex: null,
+  bookReady: false,
 };
 
 const el = {
@@ -32,6 +51,15 @@ const el = {
   cardBody: document.querySelector('#cardBody'),
   cardStar: document.querySelector('#cardStar'),
   cardMaster: document.querySelector('#cardMaster'),
+  detailPath: document.querySelector('#detailPath'),
+  detailTitle: document.querySelector('#detailTitle'),
+  detailBody: document.querySelector('#detailBody'),
+  detailStar: document.querySelector('#detailStar'),
+  detailMaster: document.querySelector('#detailMaster'),
+  bookSearchInput: document.querySelector('#bookSearchInput'),
+  bookSearchButton: document.querySelector('#bookSearchButton'),
+  bookStatus: document.querySelector('#bookStatus'),
+  bookSearchResults: document.querySelector('#bookSearchResults'),
   openSidebar: document.querySelector('#openSidebar'),
   closeSidebar: document.querySelector('#closeSidebar'),
 };
@@ -160,6 +188,21 @@ function appendHighlightedText(target, text) {
   }
 }
 
+function appendHighlighted(target, text, query) {
+  if (!query) {
+    target.textContent = text;
+    return;
+  }
+
+  const parts = text.split(new RegExp(`(${escapeRegExp(query)})`, 'ig'));
+  for (const part of parts) {
+    if (!part) continue;
+    const child = document.createElement(part.toLowerCase() === query.toLowerCase() ? 'mark' : 'span');
+    child.textContent = part;
+    target.appendChild(child);
+  }
+}
+
 function matchesSearch(record) {
   return !state.query || record.text.includes(normalize(state.query));
 }
@@ -255,6 +298,7 @@ function renderNode(node, ids) {
   const isLeaf = visibleChildren.length === 0 && !hasNodeExtras(node);
   const details = document.createElement('details');
   details.className = `tree-node depth-${Math.min(record.depth, 6)}${isLeaf ? ' is-leaf' : ''}`;
+  if (record.id === state.selectedId) details.classList.add('is-selected');
   details.dataset.id = node.id;
   details.dataset.depth = record.depth;
 
@@ -269,6 +313,9 @@ function renderNode(node, ids) {
 
   const summary = document.createElement('summary');
   summary.className = 'node-summary';
+  summary.addEventListener('click', () => {
+    selectNode(record.id);
+  });
 
   const twisty = document.createElement('span');
   twisty.className = 'twisty';
@@ -334,6 +381,7 @@ function createActionButton(text, label, isOn, onClick) {
     onClick();
     saveReviewState();
     render();
+    renderDetail();
     drawCard(state.currentCard?.id);
   });
   return button;
@@ -392,6 +440,389 @@ function appendNodeExtras(target, node) {
     block.append(image, link);
     target.appendChild(block);
   }
+}
+
+function selectNode(id) {
+  state.selectedId = id;
+  renderDetail();
+  document.querySelectorAll('.tree-node.is-selected').forEach((node) => {
+    node.classList.remove('is-selected');
+  });
+  document.querySelector(`.tree-node[data-id="${CSS.escape(id)}"]`)?.classList.add('is-selected');
+}
+
+function renderDetail() {
+  const record = state.selectedId ? state.nodeById.get(state.selectedId) : null;
+  if (!record) {
+    el.detailPath.textContent = '点击左侧知识点查看详情';
+    el.detailTitle.textContent = '请选择知识点';
+    el.detailBody.textContent = '左侧大纲用于定位知识点，点击任意一行后这里会显示路径、子知识点、图片、代码或原始说明。';
+    el.detailStar.disabled = true;
+    el.detailMaster.disabled = true;
+    return;
+  }
+
+  el.detailStar.disabled = false;
+  el.detailMaster.disabled = false;
+  el.detailPath.textContent = record.path.slice(0, -1).join(' / ') || '顶层主题';
+  el.detailTitle.textContent = record.title;
+  el.detailBody.replaceChildren();
+
+  const meta = document.createElement('div');
+  meta.className = 'detail-meta';
+  meta.appendChild(createPill(`第 ${record.depth} 层`, ''));
+  if (record.flagged) meta.appendChild(createPill('重点', 'flag'));
+  if (state.starred.has(record.id)) meta.appendChild(createPill('已收藏', 'done'));
+  if (state.mastered.has(record.id)) meta.appendChild(createPill('已掌握', 'done'));
+  el.detailBody.appendChild(meta);
+
+  appendDetailText(el.detailBody, record);
+  appendNodeExtras(el.detailBody, record.raw);
+  appendDetailChildren(el.detailBody, record);
+  appendBookMatches(el.detailBody, record);
+
+  el.detailStar.textContent = state.starred.has(record.id) ? '取消收藏' : '收藏';
+  el.detailMaster.textContent = state.mastered.has(record.id) ? '取消掌握' : '掌握';
+}
+
+function appendDetailText(target, record) {
+  const hasChildren = Boolean(record.raw.children?.length);
+  const hasExtras = hasNodeExtras(record.raw);
+  if (hasChildren || hasExtras) return;
+
+  const paragraph = document.createElement('p');
+  paragraph.className = 'detail-note';
+  paragraph.textContent = record.title;
+  target.appendChild(paragraph);
+}
+
+function appendDetailChildren(target, record) {
+  const children = record.raw.children || [];
+  if (!children.length) return;
+
+  const section = document.createElement('div');
+  section.className = 'detail-section';
+  const title = document.createElement('h4');
+  title.textContent = '下级知识点';
+  const list = document.createElement('div');
+  list.className = 'detail-child-list';
+
+  children.forEach((child) => {
+    const childRecord = state.nodeById.get(child.id);
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'detail-child';
+    button.textContent = cleanTitle(child, { compact: true });
+    button.addEventListener('click', () => {
+      if (!childRecord) return;
+      revealNode(childRecord.id);
+      selectNode(childRecord.id);
+    });
+    list.appendChild(button);
+  });
+
+  section.append(title, list);
+  target.appendChild(section);
+}
+
+function revealNode(id) {
+  const record = state.nodeById.get(id);
+  if (!record) return;
+  record.ancestorIds.forEach((ancestorId) => {
+    const node = document.querySelector(`.tree-node[data-id="${CSS.escape(ancestorId)}"]`);
+    if (node) node.open = true;
+  });
+}
+
+async function loadBookIndex() {
+  try {
+    const response = await fetch('data/book-index.json');
+    if (!response.ok) throw new Error('missing');
+    const index = await response.json();
+    index.pages = (index.pages || []).map((page) => ({
+      ...page,
+      searchText: normalizeBookText(page.text || ''),
+    }));
+    const sectionByNumber = new Map();
+    (index.sections || []).forEach((section) => {
+      section.normalizedTitle = normalizeSectionTitle(section.title);
+      sectionByNumber.set(section.number, section);
+    });
+    (index.sections || []).forEach((section) => {
+      section.contextTitles = parentSectionNumbers(section.number)
+        .map((number) => sectionByNumber.get(number)?.title)
+        .filter(Boolean);
+      section.contextText = normalizeSectionTitle([section.title, ...section.contextTitles].join(' '));
+    });
+    state.bookIndex = index;
+    state.bookReady = true;
+    el.bookStatus.textContent = `已加载教材索引：${index.indexedPages || index.pages.length}/${index.pageCount || index.pages.length} 页`;
+  } catch {
+    state.bookIndex = null;
+    state.bookReady = false;
+    el.bookStatus.textContent = '未找到教材索引。运行 python3 scripts/extract_book_index.py 后可启用教材搜索。';
+  }
+}
+
+function normalizeBookText(text) {
+  return String(text).toLowerCase().replace(/\s+/g, ' ').trim();
+}
+
+function searchBook(query, limit = 6) {
+  if (!state.bookIndex || !query.trim()) return [];
+  const normalizedQuery = normalizeBookText(query);
+  const terms = buildSearchTerms(query);
+
+  return state.bookIndex.pages
+    .map((page) => {
+      let score = 0;
+      if (page.searchText.includes(normalizedQuery)) {
+        score += 20 + countOccurrences(page.searchText, normalizedQuery) * 8;
+      }
+      terms.forEach((term) => {
+        if (term !== normalizedQuery && page.searchText.includes(term)) {
+          score += countOccurrences(page.searchText, term) * Math.min(6, Math.max(2, term.length));
+        }
+      });
+      return score > 0 ? { page, score, snippet: makeSnippet(page.text, query, terms) } : null;
+    })
+    .filter(Boolean)
+    .sort((a, b) => b.score - a.score || a.page.page - b.page.page)
+    .slice(0, limit);
+}
+
+function buildSearchTerms(query) {
+  const compact = normalizeBookText(query);
+  const roughTerms = compact
+    .split(/[^\p{Script=Han}a-z0-9+#.]+/iu)
+    .map((term) => term.trim())
+    .filter((term) => term.length >= 2);
+  return [...new Set([compact, ...roughTerms])];
+}
+
+function countOccurrences(text, term) {
+  if (!term) return 0;
+  let count = 0;
+  let index = text.indexOf(term);
+  while (index !== -1) {
+    count += 1;
+    index = text.indexOf(term, index + term.length);
+  }
+  return count;
+}
+
+function makeSnippet(text, query, terms) {
+  const normalized = normalizeBookText(text);
+  const candidates = [normalizeBookText(query), ...terms].filter(Boolean);
+  let hit = -1;
+  let hitTerm = candidates[0] || '';
+  for (const term of candidates) {
+    hit = normalized.indexOf(term);
+    if (hit >= 0) {
+      hitTerm = term;
+      break;
+    }
+  }
+  const start = Math.max(0, hit - 90);
+  const end = Math.min(text.length, (hit >= 0 ? hit : 0) + Math.max(140, hitTerm.length + 100));
+  return `${start > 0 ? '...' : ''}${text.slice(start, end).replace(/\s+/g, ' ').trim()}${end < text.length ? '...' : ''}`;
+}
+
+function appendBookMatches(target, record) {
+  const section = document.createElement('div');
+  section.className = 'detail-section book-match-section';
+  const title = document.createElement('h4');
+  title.textContent = '教材关联';
+  section.appendChild(title);
+
+  if (!state.bookReady) {
+    const empty = document.createElement('p');
+    empty.className = 'muted';
+    empty.textContent = '尚未生成教材索引，运行 python3 scripts/extract_book_index.py 后会自动显示相关页码。';
+    section.appendChild(empty);
+    target.appendChild(section);
+    return;
+  }
+
+  const sectionMatch = findBestSection(record);
+  if (sectionMatch) {
+    const sectionCard = createSectionMatch(sectionMatch, record);
+    section.appendChild(sectionCard);
+    target.appendChild(section);
+    return;
+  }
+
+  const query = buildRecordBookQuery(record);
+  const matches = searchBook(query, 5);
+  if (!matches.length) {
+    const empty = document.createElement('p');
+    empty.className = 'muted';
+    empty.textContent = `未在教材索引中找到“${record.title}”的直接匹配。`;
+    section.appendChild(empty);
+    target.appendChild(section);
+    return;
+  }
+
+  const list = document.createElement('div');
+  list.className = 'book-results compact';
+  matches.forEach((match) => {
+    list.appendChild(createBookResult(match, record.title));
+  });
+  section.appendChild(list);
+  target.appendChild(section);
+}
+
+function normalizeSectionTitle(text) {
+  return String(text)
+    .toLowerCase()
+    .replace(/[第章节（）()、，,。\s/\\-]/g, '')
+    .trim();
+}
+
+function parentSectionNumbers(number) {
+  if (number.startsWith('第')) return [];
+  const parts = number.split('.');
+  const parents = [];
+  while (parts.length > 1) {
+    parts.pop();
+    parents.push(parts.join('.'));
+  }
+  return parents;
+}
+
+function findBestSection(record) {
+  const sections = state.bookIndex?.sections || [];
+  if (!sections.length) return null;
+
+  const titleKey = normalizeSectionTitle(record.title);
+  if (!titleKey) return null;
+
+  const root = record.path[0];
+  const hints = ROOT_SECTION_HINTS[root] || [];
+  const pathKeys = record.path.map(normalizeSectionTitle).filter(Boolean);
+
+  const scored = sections.map((section) => {
+    let score = 0;
+    const sectionTitle = section.normalizedTitle || normalizeSectionTitle(section.title);
+    const contextText = section.contextText || sectionTitle;
+
+    if (sectionTitle === titleKey) score += 120;
+    else if (titleKey.length >= 3 && sectionTitle.includes(titleKey)) score += 80;
+    else if (sectionTitle.length >= 3 && titleKey.includes(sectionTitle)) score += 55;
+
+    const chapterNumber = section.number.replace(/^第/, '').replace(/章$/, '');
+    if (hints.some((hint) => section.number === hint || section.number.startsWith(`${hint}.`) || chapterNumber === hint)) {
+      score += 55;
+    } else if (hints.length) {
+      score -= 25;
+    }
+
+    pathKeys.slice(1, -1).forEach((key) => {
+      if (key.length >= 2 && contextText.includes(key)) score += 18;
+    });
+
+    if (record.depth <= 2 && hints.some((hint) => section.number === hint || section.number === `第${hint}章`)) {
+      score += 40;
+    }
+
+    return { section, score };
+  }).filter((item) => item.score >= 75);
+
+  scored.sort((a, b) => b.score - a.score || a.section.level - b.section.level || a.section.pdfPage - b.section.pdfPage);
+  return scored[0]?.section || null;
+}
+
+function createSectionMatch(section, record) {
+  const wrapper = document.createElement('div');
+  wrapper.className = 'section-match';
+
+  const head = document.createElement('div');
+  head.className = 'section-match-head';
+  const label = document.createElement('span');
+  label.className = 'pill done';
+  label.textContent = '按章节匹配';
+  const title = document.createElement('strong');
+  title.textContent = `${section.number} ${section.title}`;
+  head.append(label, title);
+
+  const pages = document.createElement('p');
+  pages.className = 'muted';
+  const pdfRange = section.pdfPage === section.endPdfPage ? `PDF 第 ${section.pdfPage} 页` : `PDF 第 ${section.pdfPage}-${section.endPdfPage} 页`;
+  pages.textContent = `教材第 ${section.page} 页起，${pdfRange}`;
+
+  const snippets = document.createElement('div');
+  snippets.className = 'book-results compact';
+  sectionSnippets(section, record.title).forEach((match) => {
+    snippets.appendChild(createBookResult(match, record.title));
+  });
+
+  wrapper.append(head, pages, snippets);
+  return wrapper;
+}
+
+function sectionSnippets(section, query) {
+  const pages = state.bookIndex?.pages || [];
+  const pageByNumber = new Map(pages.map((page) => [page.page, page]));
+  const result = [];
+  for (let pageNumber = section.pdfPage; pageNumber <= Math.min(section.endPdfPage, section.pdfPage + 2); pageNumber += 1) {
+    const page = pageByNumber.get(pageNumber);
+    if (!page) continue;
+    result.push({
+      page,
+      score: 0,
+      snippet: makeSnippet(page.text, query || section.title, buildSearchTerms(`${query || ''} ${section.title}`)),
+    });
+  }
+  return result;
+}
+
+function buildRecordBookQuery(record) {
+  const ancestors = record.path.slice(-3, -1).join(' ');
+  return `${record.title} ${ancestors}`.trim();
+}
+
+function renderBookSearchResults() {
+  const query = el.bookSearchInput.value.trim();
+  el.bookSearchResults.replaceChildren();
+  if (!state.bookReady) {
+    const empty = document.createElement('p');
+    empty.className = 'muted';
+    empty.textContent = '教材索引尚未生成。';
+    el.bookSearchResults.appendChild(empty);
+    return;
+  }
+  if (!query) {
+    const empty = document.createElement('p');
+    empty.className = 'muted';
+    empty.textContent = '输入关键词后搜索教材原文。';
+    el.bookSearchResults.appendChild(empty);
+    return;
+  }
+
+  const matches = searchBook(query, 8);
+  if (!matches.length) {
+    const empty = document.createElement('p');
+    empty.className = 'muted';
+    empty.textContent = '没有找到匹配内容。';
+    el.bookSearchResults.appendChild(empty);
+    return;
+  }
+
+  matches.forEach((match) => {
+    el.bookSearchResults.appendChild(createBookResult(match, query));
+  });
+}
+
+function createBookResult(match, query) {
+  const item = document.createElement('article');
+  item.className = 'book-result';
+  const page = document.createElement('div');
+  page.className = 'book-page';
+  page.textContent = `第 ${match.page.page} 页`;
+  const snippet = document.createElement('p');
+  appendHighlighted(snippet, match.snippet, query.trim());
+  item.append(page, snippet);
+  return item;
 }
 
 function updateStats() {
@@ -483,11 +914,16 @@ function bindEvents() {
   el.expandAll.addEventListener('click', () => expandOrCollapse(true));
   el.collapseAll.addEventListener('click', () => expandOrCollapse(false));
   el.nextCard.addEventListener('click', () => drawCard());
+  el.bookSearchButton.addEventListener('click', renderBookSearchResults);
+  el.bookSearchInput.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') renderBookSearchResults();
+  });
   el.cardStar.addEventListener('click', () => {
     if (!state.currentCard) return;
     toggleSet(state.starred, state.currentCard.id);
     saveReviewState();
     render();
+    renderDetail();
     drawCard(state.currentCard.id);
   });
   el.cardMaster.addEventListener('click', () => {
@@ -495,7 +931,24 @@ function bindEvents() {
     toggleSet(state.mastered, state.currentCard.id);
     saveReviewState();
     render();
+    renderDetail();
     drawCard(state.currentCard.id);
+  });
+  el.detailStar.addEventListener('click', () => {
+    if (!state.selectedId) return;
+    toggleSet(state.starred, state.selectedId);
+    saveReviewState();
+    render();
+    renderDetail();
+    drawCard(state.currentCard?.id);
+  });
+  el.detailMaster.addEventListener('click', () => {
+    if (!state.selectedId) return;
+    toggleSet(state.mastered, state.selectedId);
+    saveReviewState();
+    render();
+    renderDetail();
+    drawCard(state.currentCard?.id);
   });
   el.openSidebar.addEventListener('click', () => document.body.classList.add('sidebar-open'));
   el.closeSidebar.addEventListener('click', () => document.body.classList.remove('sidebar-open'));
@@ -513,7 +966,9 @@ async function init() {
     ...(state.data.rightChildren || []),
   ];
   flattenTree(state.roots);
+  await loadBookIndex();
   render();
+  renderDetail();
   drawCard();
 }
 
